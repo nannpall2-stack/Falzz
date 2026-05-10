@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Donasi - Pilih Nominal</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🙏 Donasi</h1>
+            <p>Pilih nominal donasi di bawah ini</p>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Cari nominal (contoh: 50000)">
+        </div>
+
+        <div class="filter-buttons">
+            <button class="filter-btn" data-min="1000" data-max="10000">Rp 1k-10k</button>
+            <button class="filter-btn" data-min="11000" data-max="50000">Rp 11k-50k</button>
+            <button class="filter-btn" data-min="51000" data-max="100000">Rp 51k-100k</button>
+            <button class="filter-btn" data-min="101000" data-max="500000">Rp 101k-500k</button>
+            <button class="filter-btn" data-min="501000" data-max="1000000">Rp 501k-1jt</button>
+            <button class="filter-btn" id="showAllBtn">Show All</button>
+        </div>
+
+        <div class="donation-grid" id="donationGrid"></div>
+
+        <div class="pagination" id="pagination"></div>
+    </div>
+
+    <script>
+        const Telegram = window.Telegram.WebApp;
+        Telegram.ready();
+        Telegram.expand();
+
+        // Data nominal dari 1000 - 1.000.000
+        const donations = [];
+        for (let i = 1000; i <= 1000000; i += 1000) {
+            donations.push(i);
+        }
+
+        let currentPage = 1;
+        let itemsPerPage = 20;
+        let filteredDonations = [...donations];
+
+        function formatRupiah(amount) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0
+            }).format(amount);
+        }
+
+        function renderDonations() {
+            const start = (currentPage - 1) * itemsPerPage;
+            const end = start + itemsPerPage;
+            const pageDonations = filteredDonations.slice(start, end);
+            const totalPages = Math.ceil(filteredDonations.length / itemsPerPage);
+
+            const grid = document.getElementById('donationGrid');
+            grid.innerHTML = '';
+
+            pageDonations.forEach(amount => {
+                const btn = document.createElement('button');
+                btn.className = 'donation-btn';
+                
+                // Custom warna berdasarkan nominal (sebagai contoh)
+                if (amount >= 500000) {
+                    btn.style.background = 'linear-gradient(135deg, #00b894, #00a381)'; // Hijau success
+                } else if (amount >= 100000) {
+                    btn.style.background = 'linear-gradient(135deg, #0984e3, #0773c9)'; // Biru primary
+                } else {
+                    btn.style.background = 'linear-gradient(135deg, #ff7675, #d63031)'; // Merah danger
+                }
+                
+                btn.innerHTML = `<span class="amount">💰 ${formatRupiah(amount)}</span>`;
+                
+                btn.onclick = () => {
+                    Telegram.sendData(JSON.stringify({
+                        action: 'donate',
+                        amount: amount
+                    }));
+                    Telegram.close();
+                };
+                
+                grid.appendChild(btn);
+            });
+
+            // Render pagination
+            const paginationDiv = document.getElementById('pagination');
+            paginationDiv.innerHTML = '';
+            
+            if (totalPages > 1) {
+                const prevBtn = document.createElement('button');
+                prevBtn.textContent = '◀️ Sebelumnya';
+                prevBtn.className = 'page-btn';
+                prevBtn.onclick = () => {
+                    if (currentPage > 1) {
+                        currentPage--;
+                        renderDonations();
+                        window.scrollTo(0, 0);
+                    }
+                };
+                paginationDiv.appendChild(prevBtn);
+
+                const pageInfo = document.createElement('span');
+                pageInfo.textContent = ` Halaman ${currentPage} / ${totalPages} `;
+                pageInfo.className = 'page-info';
+                paginationDiv.appendChild(pageInfo);
+
+                const nextBtn = document.createElement('button');
+                nextBtn.textContent = 'Selanjutnya ▶️';
+                nextBtn.className = 'page-btn';
+                nextBtn.onclick = () => {
+                    if (currentPage < totalPages) {
+                        currentPage++;
+                        renderDonations();
+                        window.scrollTo(0, 0);
+                    }
+                };
+                paginationDiv.appendChild(nextBtn);
+            }
+        }
+
+        function filterDonations(min, max) {
+            filteredDonations = donations.filter(d => d >= min && d <= max);
+            currentPage = 1;
+            renderDonations();
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const search = parseInt(e.target.value);
+            if (!isNaN(search)) {
+                filteredDonations = donations.filter(d => d === search);
+            } else {
+                filteredDonations = [...donations];
+            }
+            currentPage = 1;
+            renderDonations();
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            if (btn.id === 'showAllBtn') {
+                btn.onclick = () => {
+                    filteredDonations = [...donations];
+                    currentPage = 1;
+                    renderDonations();
+                };
+            } else {
+                const min = parseInt(btn.dataset.min);
+                const max = parseInt(btn.dataset.max);
+                btn.onclick = () => filterDonations(min, max);
+            }
+        });
+
+        renderDonations();
+
+        // Set theme Telegram
+        Telegram.setHeaderColor('bg_color');
+        Telegram.setBackgroundColor('#1e1e2e');
+    </script>
+</body>
+</html>
